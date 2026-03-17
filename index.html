@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generatore tabella MySQL</title>
+    <style>
+        :root {
+            --bg: #f3f6fb;
+            --card: #ffffff;
+            --line: #dbe3ef;
+            --text: #1f2937;
+            --muted: #5c667a;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --danger: #b91c1c;
+            --danger-hover: #991b1b;
+            --shadow: 0 18px 36px rgba(15, 23, 42, 0.1);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            color: var(--text);
+            background: linear-gradient(180deg, #eef3ff 0%, var(--bg) 220px);
+        }
+        .page {
+            max-width: 1024px;
+            margin: 28px auto;
+            padding: 0 16px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            box-shadow: var(--shadow);
+            padding: 24px;
+        }
+        h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+        }
+        .note {
+            margin: 0 0 20px;
+            color: var(--muted);
+        }
+        .field {
+            margin-bottom: 14px;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #c8d4e8;
+            border-radius: 10px;
+            background: #fff;
+            color: var(--text);
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+        }
+        .inline-check {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            color: var(--muted);
+            margin-bottom: 12px;
+        }
+        .small {
+            width: auto;
+            transform: scale(1.15);
+        }
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #fbfdff;
+        }
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+            min-width: 760px;
+        }
+        th, td {
+            border-bottom: 1px solid var(--line);
+            padding: 10px;
+            text-align: left;
+            vertical-align: middle;
+        }
+        th {
+            background: #f4f8ff;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: #344054;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        .actions {
+            margin-top: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        button {
+            border: 0;
+            border-radius: 10px;
+            padding: 10px 14px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        #addColumn {
+            background: #e8eefc;
+            color: #1e3a8a;
+        }
+        #addColumn:hover {
+            background: #dbe7ff;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: var(--primary-hover);
+        }
+        .remove {
+            background: var(--danger);
+            color: #fff;
+            padding: 8px 10px;
+            border-radius: 8px;
+        }
+        .remove:hover {
+            background: var(--danger-hover);
+        }
+        code {
+            background: #eef2ff;
+            border-radius: 6px;
+            padding: 2px 6px;
+        }
+        @media (max-width: 640px) {
+            .card { padding: 16px; }
+            h1 { font-size: 24px; }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <section class="card">
+            <h1>Crea una tabella MySQL</h1>
+            <p class="note">Interfaccia ottimizzata per XAMPP: compila i campi e crea la tabella nel database MySQL locale.</p>
+
+            <form method="post" action="create_table.php" id="tableForm">
+                <div class="field">
+                    <label for="table_name">Nome tabella</label>
+                    <input id="table_name" name="table_name" required pattern="[A-Za-z_][A-Za-z0-9_]{0,63}" placeholder="es. clienti">
+                </div>
+
+                <label class="inline-check">
+                    <input class="small" type="checkbox" name="include_default_id" value="1" checked>
+                    Aggiungi colonna automatica <code>id</code> come chiave primaria
+                </label>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nome colonna</th>
+                                <th>Tipo</th>
+                                <th>Lunghezza (se richiesta)</th>
+                                <th>NULL</th>
+                                <th>Rimuovi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="columnsBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="actions">
+                    <button type="button" id="addColumn">Aggiungi colonna</button>
+                    <button class="btn-primary" type="submit">Crea tabella</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <script>
+        (function () {
+            var columnsBody = document.getElementById('columnsBody');
+            var addColumnButton = document.getElementById('addColumn');
+            var allowedTypes = ['INT', 'VARCHAR', 'TEXT', 'DATE', 'DATETIME', 'DECIMAL', 'BOOLEAN'];
+
+            function createTypeOptions() {
+                return allowedTypes.map(function (type) {
+                    return '<option value="' + type + '">' + type + '</option>';
+                }).join('');
+            }
+
+            function addColumnRow() {
+                var tr = document.createElement('tr');
+                tr.innerHTML = '' +
+                    '<td><input name="column_name[]" required pattern="[A-Za-z_][A-Za-z0-9_]{0,63}" placeholder="es. nome"></td>' +
+                    '<td><select name="column_type[]">' + createTypeOptions() + '</select></td>' +
+                    '<td><input name="column_length[]" placeholder="es. 255 o 10,2"></td>' +
+                    '<td><input class="small" type="checkbox" name="column_nullable[]" value="1"></td>' +
+                    '<td><button type="button" class="remove">X</button></td>';
+
+                columnsBody.appendChild(tr);
+            }
+
+            addColumnButton.addEventListener('click', addColumnRow);
+
+            columnsBody.addEventListener('click', function (event) {
+                if (event.target && event.target.classList.contains('remove')) {
+                    var rows = columnsBody.querySelectorAll('tr');
+                    if (rows.length > 1) {
+                        event.target.closest('tr').remove();
+                    }
+                }
+            });
+
+            addColumnRow();
+        })();
+    </script>
+</body>
+</html>
+

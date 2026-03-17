@@ -1,0 +1,8 @@
+{
+  "name": "apptabellephp/generatore-tabella",
+  "description": "Pagina HTML/JS + handler PHP per creare tabelle MySQL.",
+  "type": "project",
+  "require": {
+    "php": ">=5.6"
+  }
+}
